@@ -25,21 +25,35 @@ Each entry is a patchew mbox applied in order with `git am -3`; patches already 
 the tag are skipped automatically by git. `hw/i386: fw_cfg: do not set VMX feature control on WHPX`
 was applied initially but has been dropped since it is upstream (included from v11.1.1).
 
-| Patch | Description | Upstream status (as of 2026-10-21) |
+| Patch | Description | Upstream status (as of 2026-12-17) |
 |---|---|---|
-| [whpx: i386, arm: do partition reset on boot CPU reset (v2)](https://patchew.org/QEMU/20260421205749.55060-1-mohamed@unpredictable.fr/) | Calls `WHvResetPartition` on system reset to reset partition state. Also fixes the Arm reset call failing while other vCPUs were still running | **Not merged** (not in master) |
+| [whpx: i386, arm: do partition reset on boot CPU reset (v2)](https://patchew.org/QEMU/20260421205749.55060-1-mohamed@unpredictable.fr/) | Calls `WHvResetPartition` on system reset to reset partition state. Also fixes the Arm reset call failing while other vCPUs were still running | **Not merged** (not in v11.2.0; v2 is still the latest version) |
 
-The patch applies cleanly to v11.0.5 and v11.1.2, but not to v10.0.x.
+The patch applies cleanly to v11.0.5 and v11.1.2, but not to v10.0.x or v11.2.0. In v11.2.0
+the context of its `whpx_accel_class_init()` hunk changed (`object_class_property_add_enum`).
+
+### Upstream fix for x86 (v11.2.0)
+
+Since v11.2.0, upstream resets the partition on x86 by itself, independently of this patch:
+
+| Commit | Description | Merged via | In release |
+|---|---|---|---|
+| [`6275714a72`](https://gitlab.com/qemu-project/qemu/-/commit/6275714a72b217b13032d9f076ab3fde9e9bf1c5) target/i386/whpx: handle processor reset ([patch](https://patchew.org/QEMU/LVXPR21MB70093ED095A01CADE104F3A8ADA62@LVXPR21MB7009.namprd21.prod.outlook.com/)) | On reset, calls `WHvResetPartition`, clears the hypervisor-managed TSC deadline and re-arms wait-for-SIPI for non-boot CPUs (with the in-kernel irqchip). `Resolves:` [#2402](https://gitlab.com/qemu-project/qemu/-/work_items/2402) | [whpx-fix-0-pull-request](https://patchew.org/QEMU/20261109133035.7985-1-mohamed@unpredictable.fr/), merged 2026-11-09 ([`144393da8d`](https://gitlab.com/qemu-project/qemu/-/commit/144393da8d4bd307a22525c7feea2bb29a0a7556)) | v11.2.0 |
+| [`8717d3a18d`](https://gitlab.com/qemu-project/qemu/-/commit/8717d3a18df9178c72931f23cf93fe9bf6dbcde3) whpx: i386: only do partition reset when exposed ([patch](https://patchew.org/QEMU/20261119153918.87662-1-mohamed@unpredictable.fr/)) | Skips the call when `WHvResetPartition` is unavailable (Windows 10, Server 2022). Fixes a segfault introduced by `6275714a72`. `Resolves:` [#4908](https://gitlab.com/qemu-project/qemu/-/work_items/4908) | [whpx-pull-request](https://patchew.org/QEMU/20261208145945.56852-1-mohamed.mediouni@linaro.org/), merged 2026-12-08 ([`b9ba7a913d`](https://gitlab.com/qemu-project/qemu/-/commit/b9ba7a913ddce4ad7461d1463905aeff747934fd)) | v11.2.0 |
+
+Neither commit touches Arm. The Arm part of this patch (moving `WHvResetPartition` out of the
+vCPU thread on `WHvArm64ResetTypeReboot`) is still not upstream.
 
 ## Related upstream issues
 
 The patch does not reference any issue (no `Resolves:` tag), so the links below are
 **inferred from the symptoms**. Please verify whether this build fixes your case.
+States as of 2026-12-17.
 
 | Issue | State | Symptom |
 |---|---|---|
 | [#4410](https://gitlab.com/qemu-project/qemu/-/work_items/4410) | open | Guest hangs at SeaBIOS boot after `system_reset` or a guest-initiated reboot (11.1.1) |
-| [#2402](https://gitlab.com/qemu-project/qemu/-/work_items/2402) | open | edk2 (UEFI) guest freezes on reboot or fails with `Unexpected VP exit code 4` |
+| [#2402](https://gitlab.com/qemu-project/qemu/-/work_items/2402) | **closed** (2026-11-09) | edk2 (UEFI) guest freezes on reboot or fails with `Unexpected VP exit code 4`. Fixed upstream for x86 by `6275714a72` (v11.2.0, see above) |
 | [#2042](https://gitlab.com/qemu-project/qemu/-/work_items/2042) | open | Linux guest with `-smp` > 1 fails on reboot with `Unexpected VP exit code 4` |
 | [#858](https://gitlab.com/qemu-project/qemu/-/work_items/858) | open | `whpx: injection failed, MSI ...` followed by `Unexpected VP exit code 4` while booting OVMF |
 
